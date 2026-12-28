@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>二重分校 外師表排課工具</title>
+<title>樂獅英語二重校系 外師表排課工具</title>
 <style>
 :root{color-scheme:light;--bg:#f2f4f7;--line:#cfd6df;--ink:#1d2733;--sub:#566372;--blue:#154c8a;--amber:#9a5b00;--red:#c4161c}
 *{box-sizing:border-box}
@@ -396,7 +396,7 @@ function calSheet(st,ym,who){
    const t=ls.filter(l=>l.date===d);if(!t.length)return `<c r="${a}" s="4"/>`;mx=Math.max(mx,t.length);
    return `<c r="${a}" s="4" t="inlineStr"><is>${t.map((l,k)=>`<r><rPr><sz val="12"/><color rgb="FF${st.teachers[l.teacher]||'000000'}"/><rFont val="微軟正黑體"/><family val="2"/></rPr><t xml:space="preserve">${k?'\n':''}${xe(labelX(l))}</t></r>`).join('')}</is></c>`}).join('');
   rows+=`<row r="${r}" ht="${Math.min(405,mx*17+14)}" customHeight="1">${cells}</row>`;r++}
- return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0" zoomScale="70"/></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="6" width="54" customWidth="1"/><col min="7" max="7" width="13" customWidth="1"/></cols><sheetData>${rows}</sheetData><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.3" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/><headerFooter><oddHeader>&amp;C${xe(ym.replace('-','年 ')+'月 二重分校外師表'+(who?' '+who:''))}</oddHeader></headerFooter></worksheet>`}
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0" zoomScale="70"/></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="6" width="54" customWidth="1"/><col min="7" max="7" width="13" customWidth="1"/></cols><sheetData>${rows}</sheetData><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.3" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/><headerFooter><oddHeader>&amp;C${xe(ym.replace('-','年 ')+'月 樂獅英語二重校系外師表'+(who?' '+who:''))}</oddHeader></headerFooter></worksheet>`}
 function hourSheet(st,ym){const H=['老師','堂數','二重時數','安興時數','合計時數','其中待確認'];const body=hours(st,ym);
  let x=`<row r="1">${H.map((h,i)=>str('ABCDEF'[i]+1,h,1)).join('')}</row>`;
  body.forEach(([t,h],i)=>{const r=i+2;x+=`<row r="${r}">${str('A'+r,t,7)}${[h.n,h.ec,h.ax].map((v,k)=>`<c r="${'BCD'[k]+r}" s="7"><v>${v}</v></c>`).join('')}<c r="E${r}" s="7"><f>C${r}+D${r}</f><v>${h.ec+h.ax}</v></c><c r="F${r}" s="7"><v>${h.q}</v></c></row>`});
@@ -476,7 +476,7 @@ function draw(){
  $('#undo').disabled=!undo.length;$('#ym').value=ym;
  if(who&&!st.teachers[who])who='';
  $('#who').innerHTML='<option value="">全部老師</option>'+tOpts(who);
- $('#ptitle').textContent=`${ym.replace('-',' 年 ')} 月 二重分校外師表 ${who}`;
+ $('#ptitle').textContent=`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師表 ${who}`;
  $('#cal').innerHTML=calHtml();
  const c=check(st,ym),hard=c.list.some(x=>HARD.includes(x.k));
  $('#issues').innerHTML=(hard?'':'<p class="ok">沒有撞堂，車程和不能排課時段也都沒問題</p>')+c.list.map(x=>`<button class="issue" ${x.id?`data-id="${x.id}"`:`data-day="${x.date}"`}><b class="${HARD.includes(x.k)?'r':'a'}">${x.k}</b> ${md(x.date)} ${E(x.t)}</button>`).join('');
@@ -569,7 +569,7 @@ function drawImage(who='',k=1.5){ // 直接畫成圖片，方便用 LINE 傳
  const hs=ws.map(w=>Math.max(4,...w.map(d=>ls.filter(l=>l.date===d).length))*LH+20),TW=W.reduce((a,b)=>a+b)+40;
  c.width=TW*k;c.height=(70+30+hs.reduce((a,b)=>a+b+26,0)+20)*k;x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,TW,9999);x.textBaseline='middle';
  const box=(X,Y,w,h,f)=>{x.fillStyle=f;x.fillRect(X,Y,w,h);x.strokeStyle='#000';x.strokeRect(X,Y,w,h)},txt=(s,X,Y,f,cl,al,mw)=>{x.font=f+' '+font;x.fillStyle=cl;x.textAlign=al;x.fillText(s,X,Y,mw)};
- txt(`${ym.replace('-',' 年 ')} 月 二重分校外師表 ${who}`,20,36,'bold 26px','#000','left');let Y=60;
+ txt(`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師表 ${who}`,20,36,'bold 26px','#000','left');let Y=60;
  const each=f=>{let X=20;W.forEach((w,i)=>{f(X,w,i);X+=w})};
  each((X,w,i)=>{box(X,Y,w,30,'#ddebf7');txt(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i],X+w/2,Y+15,'bold 16px','#000','center')});Y+=30;
  ws.forEach((wk,wi)=>{each((X,w,i)=>{const d=wk[i],inM=d.slice(0,7)===ym;box(X,Y,w,26,'#ededed');txt(`${+d.slice(5,7)}/${+d.slice(8)}`,X+w/2,Y+13,'15px',inM?'#000':'#999','center');
@@ -581,7 +581,7 @@ $('#png').onclick=()=>drawImage(who).toBlob(b=>dl(b,fn()+(who?'-'+who:'')+'.png'
 /* ---- 每月留檔 ---- */
 function drawHours(ym){const hs=hours(st,ym),c=document.createElement('canvas'),x=c.getContext('2d'),W=[260,150,190,190,190],k=1.5,f='"Microsoft JhengHei",sans-serif',rows=[['老師','堂數','二重時數','安興時數','合計時數'],...hs.map(([t,h])=>[t,h.n,h.ec,h.ax,h.ec+h.ax])];
  rows.push(['合計',...[1,2,3,4].map(i=>rows.slice(1).reduce((a,r)=>a+r[i],0))]);
- c.width=1410*k;c.height=Math.max(980,130+rows.length*42)*k;x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,1410,99999);x.textBaseline='middle';x.fillStyle='#000';x.font='bold 26px '+f;x.fillText(`${ym.replace('-',' 年 ')} 月 二重分校外師時數`,30,40);
+ c.width=1410*k;c.height=Math.max(980,130+rows.length*42)*k;x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,1410,99999);x.textBaseline='middle';x.fillStyle='#000';x.font='bold 26px '+f;x.fillText(`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師時數`,30,40);
  rows.forEach((r,j)=>{let X=30;r.forEach((v,i)=>{x.fillStyle=j?'#fff':'#ddebf7';x.fillRect(X,75+j*42,W[i],42);x.strokeRect(X,75+j*42,W[i],42);x.fillStyle=!i&&j&&j<rows.length-1?col(v):'#000';x.font=(j&&j<rows.length-1?'':'bold ')+'19px '+f;x.fillText(v,X+12,75+j*42+21);X+=W[i]})});return c}
 const blobOf=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q)),LIM=1.8e6;
 async function monthFiles(ym){
