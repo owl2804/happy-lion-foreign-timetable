@@ -114,6 +114,7 @@ fieldset{border:1px solid var(--line);border-radius:6px;margin:0;padding:8px 12p
    <button id="prev" aria-label="上個月">◀</button>
    <input id="ym" type="month" aria-label="月份">
    <button id="next" aria-label="下個月">▶</button>
+   <select id="br" aria-label="只看某個分校"><option value="">全部分校</option><option value="EC">二重</option><option value="AX">安興</option></select>
    <select id="who" aria-label="只看某位老師"></select>
    <span class="grow"></span>
    <button id="leave" class="edit">老師請假</button>
@@ -124,6 +125,7 @@ fieldset{border:1px solid var(--line);border-radius:6px;margin:0;padding:8px 12p
    <button id="arch" class="main edit">本月留檔</button>
   </div>
   <p id="ptitle" hidden></p>
+  <p id="none" class="muted" hidden>這個月沒有符合篩選條件的課。</p>
   <div class="calwrap" id="cal"></div>
   <p class="muted">點課程可修改，點日期可設定放假。黃色虛線框是待確認，紅框是撞堂、車程不足或老師不能排課。</p>
  </section>
@@ -312,7 +314,7 @@ function changeRule(st,oldId,f,from){
  if(f){const r={id:newId(),dow:f.dow,nth:f.nth,from,to:end,...pick(f)}; // 已有結束日就沿用，避免和後面的新規則重複
   st.rules.push(r);for(const [ym,m] of Object.entries(st.months))m.lessons.push(...genFrom(st,r,ym,from))}
 }
-function active(st,ym,who){const m=getMonth(st,ym);return m.lessons.filter(l=>!(l.date in m.holidays)&&(!who||l.teacher===who))}
+function active(st,ym,who,br){const m=getMonth(st,ym);return m.lessons.filter(l=>!(l.date in m.holidays)&&(!who||l.teacher===who)&&(!br||branch(l)===br))}
 // 每天的老師先後固定照 st.teachers 的順序（「待定」最後）；同一位老師再依上課時間
 const rank=(st,t)=>{const i=Object.keys(st.teachers).indexOf(t);return t===TBD?999:i<0?100:i};
 const sortL=(st,a)=>{const day=l=>l.date||String(l.dow);
@@ -421,7 +423,7 @@ const $=s=>document.querySelector(s),KEY='happylion-foreign-timetable-v1',E=xe;
 const API=['localhost','127.0.0.1'].includes(location.hostname)?'http://localhost:8787':'https://happylion-foreign-timetable.trjack-line-ai.workers.dev';
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const parse=s=>{try{return JSON.parse(s)}catch(e){return null}};
-let st,undo=[],cur=null,mode='',tab='month',who='',storeOK=true,files=null;
+let st,undo=[],cur=null,mode='',tab='month',who='',br='',storeOK=true,files=null;
 // KEY＝連網前的舊資料（只讀不改）；KEY-cloud＝這台裝置的雲端副本，斷線時也能看
 let {rev=0,shadow=null,code='',...kept}=parse(LS.get(KEY+'-cloud'))||{};
 const legacy=()=>{const o=parse(LS.get(KEY));return o&&[1,2,3,4].includes(o.v)&&!LS.get(KEY+'-moved')?o:null};
@@ -460,9 +462,10 @@ addEventListener('beforeunload',e=>{if(edited)e.preventDefault()});
 let tt;function toast(s){$('#toast').textContent=s;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,3500)}
 const col=t=>'#'+(st.teachers[t]||'000000');
 const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}（${'日一二三四五六'[dow(d)]}）`;
+const viewName=(w,b,sep=' ')=>[b&&BN[b],w].filter(Boolean).join(sep); // 目前篩選的名稱，例如「安興 Anna」
 const tOpts=(v)=>Object.keys(st.teachers).map(t=>`<option${t===v?' selected':''}>${E(t)}</option>`).join('');
 function calHtml(){
- const ym=st.ym,m=getMonth(st,ym),{bad}=check(st,ym),ls=sortL(st,active(st,ym,who));
+ const ym=st.ym,m=getMonth(st,ym),{bad}=check(st,ym),ls=sortL(st,active(st,ym,who,br));
  return `<table class="cal"><thead><tr>${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((x,i)=>`<th${i%6?'':' class="we"'}>${x}</th>`).join('')}</tr></thead><tbody>${weeks(ym).map(w=>`<tr>${w.map((d,i)=>{
   const inM=d.slice(0,7)===ym,t=`${+d.slice(5,7)}/${+d.slice(8)}`;
   if(i%6===0)return `<td class="wk"><div class="dh">${t}</div></td>`;
@@ -476,7 +479,8 @@ function draw(){
  $('#undo').disabled=!undo.length;$('#ym').value=ym;
  if(who&&!st.teachers[who])who='';
  $('#who').innerHTML='<option value="">全部老師</option>'+tOpts(who);
- $('#ptitle').textContent=`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師表 ${who}`;
+ $('#ptitle').textContent=`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師表 ${viewName(who,br)}`;
+ $('#br').value=br;$('#none').hidden=!(who||br)||active(st,ym,who,br).length>0;
  $('#cal').innerHTML=calHtml();
  const c=check(st,ym),hard=c.list.some(x=>HARD.includes(x.k));
  $('#issues').innerHTML=(hard?'':'<p class="ok">沒有撞堂，車程和不能排課時段也都沒問題</p>')+c.list.map(x=>`<button class="issue" ${x.id?`data-id="${x.id}"`:`data-day="${x.date}"`}><b class="${HARD.includes(x.k)?'r':'a'}">${x.k}</b> ${md(x.date)} ${E(x.t)}</button>`).join('');
@@ -537,7 +541,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.mv)act(()=>moveTeacher(st,d.mv,+d.by));
  else if(d.delt)act(()=>delete st.teachers[d.delt]);
  else if(d.unblock)act(()=>st.blocks=st.blocks.filter(x=>x.id!==d.unblock));
- else if(d.add)openDlg('lesson',{date:d.add,teacher:who||'Nicole',hours:1},true);
+ else if(d.add)openDlg('lesson',{date:d.add,teacher:who||'Nicole',hours:1,...(br==='AX'&&{room:roomsOf(st).find(r=>/^AX/i.test(r))||'AX'})},true);
  else if(d.day){if(needCode())return;
   if(d.day in m.holidays){if(confirm(`${md(d.day)} 改回正常上課？`))act(()=>delete m.holidays[d.day])}
   else{const n=prompt(`${md(d.day)} 設為放假，請輸入原因：`,'停課');if(n!==null)act(()=>m.holidays[d.day]=n.trim()||'停課')}}});
@@ -548,6 +552,7 @@ $('#bform').onsubmit=e=>{e.preventDefault();const f=e.target.elements,dows=[...f
 $('#addRule').onclick=()=>openDlg('rule',{teacher:'Nicole',hours:1,dow:1},true);
 const go=ym=>{if(/^\d{4}-\d\d$/.test(ym)){st.ym=ym;getMonth(st,ym);draw()}};
 $('#prev').onclick=()=>go(addM(st.ym,-1));$('#next').onclick=()=>go(addM(st.ym,1));$('#ym').onchange=e=>go(e.target.value);
+$('#br').onchange=e=>{br=e.target.value;draw()};
 $('#who').onchange=e=>{who=e.target.value;draw()};
 $('#undo').onclick=()=>{if(undo.length&&!needCode()){const [b,a]=undo.pop();Object.assign(st,merge(a,b,st).doc);edited=true;draw();push();toast('已復原')}};
 $('#regen').onclick=()=>{if(confirm(`用固定課重新排 ${st.ym}？這個月手動改過的課和假日會被清掉（可按「復原」救回）。`))act(()=>{delete st.months[st.ym];getMonth(st,st.ym)})};
@@ -564,12 +569,12 @@ $('#save').onclick=()=>dl(new Blob([clone()],{type:'application/json'}),`外師�
 const replace=n=>{const u=upgrade(n);Object.assign(st,docOf(u));getMonth(st,st.ym)};
 $('#load').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=JSON.parse(await f.text());if(![1,2,3,4].includes(n.v)||!Array.isArray(n.rules)||!n.months||!n.teachers||!n.ym)throw 0;if(confirm('用這份備份取代雲端的課表？所有人都會看到新的內容（可按「復原」救回）。')&&act(()=>replace(n)))toast('已讀取備份')}catch(_){toast('這不是外師表的備份檔')}};
-function drawImage(who='',k=1.5){ // 直接畫成圖片，方便用 LINE 傳
- const ym=st.ym,m=getMonth(st,ym),ls=sortL(st,active(st,ym,who)),W=[90,470,470,470,470,470,90],font='"Microsoft JhengHei",sans-serif',c=document.createElement('canvas'),x=c.getContext('2d'),ws=weeks(ym),LH=24;
+function drawImage(who='',k=1.5,br=''){ // 直接畫成圖片，方便用 LINE 傳
+ const ym=st.ym,m=getMonth(st,ym),ls=sortL(st,active(st,ym,who,br)),W=[90,470,470,470,470,470,90],font='"Microsoft JhengHei",sans-serif',c=document.createElement('canvas'),x=c.getContext('2d'),ws=weeks(ym),LH=24;
  const hs=ws.map(w=>Math.max(4,...w.map(d=>ls.filter(l=>l.date===d).length))*LH+20),TW=W.reduce((a,b)=>a+b)+40;
  c.width=TW*k;c.height=(70+30+hs.reduce((a,b)=>a+b+26,0)+20)*k;x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,TW,9999);x.textBaseline='middle';
  const box=(X,Y,w,h,f)=>{x.fillStyle=f;x.fillRect(X,Y,w,h);x.strokeStyle='#000';x.strokeRect(X,Y,w,h)},txt=(s,X,Y,f,cl,al,mw)=>{x.font=f+' '+font;x.fillStyle=cl;x.textAlign=al;x.fillText(s,X,Y,mw)};
- txt(`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師表 ${who}`,20,36,'bold 26px','#000','left');let Y=60;
+ txt(`${ym.replace('-',' 年 ')} 月 樂獅英語二重校系外師表 ${viewName(who,br)}`,20,36,'bold 26px','#000','left');let Y=60;
  const each=f=>{let X=20;W.forEach((w,i)=>{f(X,w,i);X+=w})};
  each((X,w,i)=>{box(X,Y,w,30,'#ddebf7');txt(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i],X+w/2,Y+15,'bold 16px','#000','center')});Y+=30;
  ws.forEach((wk,wi)=>{each((X,w,i)=>{const d=wk[i],inM=d.slice(0,7)===ym;box(X,Y,w,26,'#ededed');txt(`${+d.slice(5,7)}/${+d.slice(8)}`,X+w/2,Y+13,'15px',inM?'#000':'#999','center');
@@ -577,7 +582,7 @@ function drawImage(who='',k=1.5){ // 直接畫成圖片，方便用 LINE 傳
    if(d in m.holidays)txt('Holiday '+m.holidays[d],X+w/2,Y+26+hs[wi]/2,'bold 24px','#e00000','center',w-12);
    else ls.filter(l=>l.date===d).forEach((l,j)=>txt(labelX(l),X+8,Y+26+10+LH/2+j*LH,'17px',col(l.teacher),'left',w-14))});Y+=26+hs[wi]});
  return c}
-$('#png').onclick=()=>drawImage(who).toBlob(b=>dl(b,fn()+(who?'-'+who:'')+'.png'),'image/png');
+$('#png').onclick=()=>drawImage(who,1.5,br).toBlob(b=>dl(b,fn()+(who||br?'-'+viewName(who,br,'-'):'')+'.png'),'image/png');
 /* ---- 每月留檔 ---- */
 function drawHours(ym){const hs=hours(st,ym),c=document.createElement('canvas'),x=c.getContext('2d'),W=[260,150,190,190,190],k=1.5,f='"Microsoft JhengHei",sans-serif',rows=[['老師','堂數','二重時數','安興時數','合計時數'],...hs.map(([t,h])=>[t,h.n,h.ec,h.ax,h.ec+h.ax])];
  rows.push(['合計',...[1,2,3,4].map(i=>rows.slice(1).reduce((a,r)=>a+r[i],0))]);
